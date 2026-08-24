@@ -134,6 +134,7 @@ def descargar_media(url, opcion, calidad_predefinida=None):
 
 if __name__ == "__main__":
     # 🤖 INTERFAZ DE TAURI: Si Rust inyecta argumentos por consola (URL, formato y opcionalmente calidad)
+    
     if len(sys.argv) >= 3:
         url_argumento = sys.argv[1].strip()
         formato_argumento = sys.argv[2].strip()

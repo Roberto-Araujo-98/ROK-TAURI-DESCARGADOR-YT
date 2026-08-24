@@ -23,3 +23,14 @@ node_modules/
 .DS_Store
 .idea/
 .vscode/
+
+# Ignorar ejecutable de yt-dlp y binarios pesados en resources
+src-tauri/resources/yt-dlp.exe
+src-tauri/resources/ffmpeg.exe
+src-tauri/resources/ffprobe.exe
+
+# Ignorar binarios compilados de PyInstaller y Tauri
+src-tauri/binaries/*.exe
+src-tauri/binaries/dist/
+src-tauri/binaries/build/
+*.spec
