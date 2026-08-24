@@ -1,9 +1,8 @@
 use tauri_plugin_shell::ShellExt;
 use tauri::Manager; 
 
-// Este es el comando que llamaremos desde el frontend (JavaScript)
 #[tauri::command]
-async fn ejecutar_descarga( // 👈 1. Añadimos "async" aquí
+async fn ejecutar_descarga(
     app_handle: tauri::AppHandle, 
     url: String, 
     formato: String, 
@@ -16,42 +15,46 @@ async fn ejecutar_descarga( // 👈 1. Añadimos "async" aquí
         .resource_dir()
         .map_err(|e| format!("No se pudo encontrar la ruta de recursos: {}", e))?;
     
-    // Convertimos la ruta a un String legible
     let resource_str = resource_path.to_string_lossy().to_string();
 
-    // 2. Obtener el PATH actual del sistema operativo para no romperlo
+    // 2. Obtener el PATH actual del sistema operativo
     let current_path = std::env::var("PATH").unwrap_or_default();
     
-    // Unimos tu carpeta de recursos con el PATH actual usando el separador correcto según el OS
     let separador = if cfg!(windows) { ";" } else { ":" };
     let nuevo_path = format!("{}{}{}", resource_str, separador, current_path);
 
-    // 3. Invocar el binario externo (Sidecar) registrado como "descargador-yt"
+    // 3. Invocar el binario Sidecar
     let sidecar_command = app_handle
         .shell()
         .sidecar("descargador-yt")
         .map_err(|e| e.to_string())?;
 
-    // 4. Pasar los argumentos y configurar el entorno INYECTANDO EL NUEVO PATH
+    // 4. Configurar variables de entorno y argumentos posicionales
     let sidecar_command = sidecar_command
         .env("PYTHONIOENCODING", "utf-8")
         .env("PATH", nuevo_path) 
         .args([url, formato, calidad]); 
 
-    // 5. ¡LA MAGIA ASÍNCRONA! 🚀 
-    // Ejecutamos directamente con `.await` sin usar block_on.
-    // Esto mantiene el hilo de la interfaz de usuario libre y libre de congelamientos.
+    // 5. Ejecutar de forma asíncrona
     let output = sidecar_command
         .output()
         .await 
         .map_err(|e| format!("Error al ejecutar el descargador: {}", e))?;
 
-    // 6. Validar si el script de Python terminó con éxito o con errores
+    // 6. Imprimir logs en consola para diagnóstico 🔍
+    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
+    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    
+    println!("\n--- STDOUT DEL SIDECAR ---");
+    println!("{}", stdout);
+    println!("--- STDERR DEL SIDECAR ---");
+    println!("{}", stderr);
+    println!("--------------------------\n");
+
+    // 7. Retornar el resultado explícitamente
     if output.status.success() {
-        let stdout = String::from_utf8_lossy(&output.stdout).to_string();
         Ok(stdout)
     } else {
-        let stderr = String::from_utf8_lossy(&output.stderr).to_string();
         Err(format!("Error en el script de Python: {}", stderr))
     }
 }
@@ -59,8 +62,8 @@ async fn ejecutar_descarga( // 👈 1. Añadimos "async" aquí
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     tauri::Builder::default()
-        .plugin(tauri_plugin_shell::init()) // Inicializamos el plugin de Shell
-        .invoke_handler(tauri::generate_handler![ejecutar_descarga]) // Registramos el comando
+        .plugin(tauri_plugin_shell::init())
+        .invoke_handler(tauri::generate_handler![ejecutar_descarga])
         .setup(|app| {
             if cfg!(debug_assertions) {
                 app.handle().plugin(
