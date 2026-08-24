@@ -1,145 +1,180 @@
-# 🦊 ROK Tauri YouTube Downloader ⚡🤖
+<div align="center">
 
-Cliente de escritorio ultra elegante y de alto rendimiento para descargar videos y audio de YouTube. Desarrollado con la velocidad de **Rust (Tauri v2)**, un **sidecar de Python** personalizado y una interfaz web moderna y responsiva.
+# 🦊 ROK Tauri YouTube Downloader ⚡
 
-Este proyecto utiliza el patrón seguro **Sidecar** de Tauri para delegar las tareas pesadas de extracción y procesamiento de video a un backend local de Python compilado, manteniendo la aplicación principal sumamente ligera y rápida.
+### Cliente de escritorio ultra elegante y de alto rendimiento para descargar videos y audio de YouTube
+
+Desarrollado con la velocidad de **Rust (Tauri v2)**, un **sidecar de Python** a medida y una interfaz web moderna con estética *Cyberpunk*.
+
+[![Rust](https://img.shields.io/badge/Rust-1.75%2B-DEA584?style=for-the-badge&logo=rust&logoColor=black)](https://rustup.rs/)
+[![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![License](https://img.shields.io/badge/Licencia-Libre-black?style=for-the-badge)](#-licencia-e-intención)
+
+</div>
 
 ---
 
-## 📐 Arquitectura y Funcionamiento
+## 📚 Tabla de contenidos
+
+- [Arquitectura y funcionamiento](#-arquitectura-y-funcionamiento)
+- [Requisitos del sistema](#️-requisitos-del-sistema)
+- [Cómo generar los ejecutables](#-cómo-generar-los-ejecutables-exe)
+- [Desarrollo y compilación](#-desarrollo-y-compilación)
+- [Ruta de desarrollo futuro](#-ruta-de-desarrollo-futuro-expansión-multiplataforma)
+- [Mantenimiento y actualizaciones](#-mantenimiento-y-actualizaciones)
+- [Licencia e intención](#-licencia-e-intención)
+
+> Este proyecto usa el patrón seguro **Sidecar** de Tauri para delegar las tareas pesadas de extracción y procesamiento de video a un backend local de Python compilado, manteniendo la aplicación principal sumamente ligera y rápida.
+
+---
+
+## 📐 Arquitectura y funcionamiento
 
 ```
 ┌──────────────────────────────────────┐
-│          Frontend (HTML/CSS/JS)      │  <-- Interfaz Cyberpunk con estilo
+│          Frontend (HTML/CSS/JS)      │  ← Interfaz Cyberpunk con estilo
 └──────────────────┬───────────────────┘
-                   │  (Tauri IPC / Comandos)
+                    │  Tauri IPC / Comandos
 ┌──────────────────▼───────────────────┐
-│          Backend en Rust (Tauri)     │  <-- Orquestador y Gestor de Ventanas Nativo
+│          Backend en Rust (Tauri)     │  ← Orquestador y gestor de ventanas nativo
 └──────────────────┬───────────────────┘
-                   │  (Ejecución del Sidecar mediante std::process)
+                    │  Ejecución del sidecar (std::process)
 ┌──────────────────▼───────────────────┐
-│     Binario Sidecar de Python (.exe) │  <-- Extractor y descargador compilado
+│     Binario sidecar de Python (.exe) │  ← Extractor y descargador compilado
 └──────────────────┬───────────────────┘
-                   │  (Llamadas a Subprocesos)
+                    │  Llamadas a subprocesos
 ┌──────────────────▼───────────────────┐
-│         FFmpeg y FFprobe (.exe)      │  <-- Mezclado de flujos de Audio/Video (Muxing)
+│         FFmpeg y FFprobe (.exe)      │  ← Mezclado de audio/video (muxing)
 └──────────────────────────────────────┘
 ```
 
 ---
 
-## 🛠️ Requisitos del Sistema
+## 🛠️ Requisitos del sistema
 
-Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de tener instalado lo siguiente en tu sistema:
+Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de tener instalado:
 
-*   **Rust (MSRV 1.75+)**: Instalado a través de [rustup](https://rustup.rs/).
-*   **Python 3.10+**: Necesario únicamente para compilar el script descargador.
-*   **Herramientas de compilación de Microsoft C++**: Requerido por Rust para compilar binarios nativos de Windows.
+| Herramienta | Versión | Uso |
+|---|---|---|
+| 🦀 **Rust** | MSRV 1.75+ | Instalado vía [rustup](https://rustup.rs/) |
+| 🐍 **Python** | 3.10+ | Solo necesario para compilar el sidecar |
+| 🧰 **Build Tools de MS C++** | — | Requerido por Rust para compilar en Windows |
 
-> Este proyecto se compila y ejecuta enteramente con **Cargo**, sin depender de Node.js ni npm.
-
----
-
-## 🚀 Cómo Generar los Ejecutables (.exe)
-
-Por motivos de seguridad, optimización de peso y para respetar el límite de almacenamiento, los archivos ejecutables binarios (`.exe`) se encuentran excluidos del repositorio de Git. Debes generarlos o colocarlos manualmente en sus respectivas rutas antes de compilar la aplicación.
-
-### 1. Compilar el Sidecar de Python (`descargador-yt.py`)
-
-Tauri requiere que los binarios externos (sidecars) sigan una convención de nomenclatura estricta que incluya la "triple diana" del sistema objetivo (por ejemplo, `x86_64-pc-windows-msvc` para Windows de 64 bits).
-
-Para compilar tu script de Python en un ejecutable independiente:
-
-1.  Abre la terminal en la carpeta raíz del proyecto.
-2.  Instala **PyInstaller** si aún no lo tienes:
-    ```bash
-    pip install pyinstaller
-    ```
-3.  Navega a la carpeta de binarios y ejecuta PyInstaller:
-    ```bash
-    cd src-tauri/binaries
-    pyinstaller --onefile --noconsole --name descargador-yt-x86_64-pc-windows-msvc descargador-yt.py
-    ```
-4.  Una vez finalizada la compilación:
-    *   Ve a la carpeta temporal `src-tauri/binaries/dist/`.
-    *   Mueve el archivo generado `descargador-yt-x86_64-pc-windows-msvc.exe` directamente a la carpeta raíz de binarios: `src-tauri/binaries/`.
-    *   Puedes borrar con total seguridad las carpetas temporales `build/`, `dist/` y el archivo `.spec` creados por PyInstaller.
-
-### 2. Configurar los Recursos de FFmpeg y FFprobe
-
-Para poder unir flujos de video de alta calidad (1080p, 4K) con sus respectivas pistas de audio sin perder definición, la aplicación necesita las herramientas de **FFmpeg**.
-
-1.  Descarga la compilación estática de FFmpeg para Windows desde un sitio oficial (como [Gyan.dev](https://www.gyan.dev/ffmpeg/builds/)).
-2.  Descomprime el archivo y localiza los ejecutables `ffmpeg.exe` y `ffprobe.exe` dentro de la carpeta `bin/`.
-3.  Copia y pega ambos archivos dentro del directorio de recursos de tu proyecto:
-    ```text
-    src-tauri/resources/ffmpeg.exe
-    src-tauri/resources/ffprobe.exe
-    ```
+> ℹ️ Este proyecto se compila y ejecuta enteramente con **Cargo**, sin depender de Node.js ni npm.
 
 ---
 
-## 💻 Desarrollo y Compilación
+## 🚀 Cómo generar los ejecutables (.exe)
 
-Una vez que tengas todos los binarios necesarios en sus carpetas correspondientes, puedes ejecutar la aplicación de forma local o empaquetarla para su distribución usando **Cargo**.
+Por motivos de seguridad, optimización de peso y límites de almacenamiento, los binarios (`.exe`) están excluidos del repositorio Git. Debes generarlos o colocarlos manualmente antes de compilar la app.
 
-### Ejecutar en Modo de Desarrollo
+### 1️⃣ Compilar el sidecar de Python (`descargador-yt.py`)
+
+Tauri exige que los binarios externos (sidecars) sigan una convención de nomenclatura estricta que incluya la "triple diana" del sistema objetivo — por ejemplo, `x86_64-pc-windows-msvc` para Windows de 64 bits.
 
 ```bash
-# Iniciar Tauri en modo de desarrollo con recarga en vivo
+# 1. Instala PyInstaller
+pip install pyinstaller
+
+# 2. Ve a la carpeta de binarios y compila
+cd src-tauri/binaries
+pyinstaller --onefile --noconsole --name descargador-yt-x86_64-pc-windows-msvc descargador-yt.py
+```
+
+Una vez finalizada la compilación:
+
+- 📂 Ve a la carpeta temporal `src-tauri/binaries/dist/`
+- 📦 Mueve `descargador-yt-x86_64-pc-windows-msvc.exe` a `src-tauri/binaries/`
+- 🧹 Borra con total seguridad `build/`, `dist/` y el archivo `.spec`
+
+### 2️⃣ Configurar los recursos de FFmpeg y FFprobe
+
+Necesarios para unir flujos de video de alta calidad (1080p, 4K) con sus pistas de audio sin perder definición.
+
+1. Descarga la build estática de FFmpeg para Windows desde [Gyan.dev](https://www.gyan.dev/ffmpeg/builds/)
+2. Descomprime y localiza `ffmpeg.exe` y `ffprobe.exe` dentro de `bin/`
+3. Cópialos al directorio de recursos del proyecto:
+
+```text
+src-tauri/resources/ffmpeg.exe
+src-tauri/resources/ffprobe.exe
+```
+
+---
+
+## 💻 Desarrollo y compilación
+
+Con todos los binarios en su lugar, ejecuta o empaqueta la app usando **Cargo**:
+
+```bash
+# Modo desarrollo con recarga en vivo
 cargo tauri dev
 ```
 
-### Compilar para Distribución
-
 ```bash
-# Compila todo el código en un instalador optimizado y ligero (.msi / .exe)
+# Compilar instalador optimizado (.msi / .exe)
 cargo tauri build
 ```
 
 ---
 
-## 🔮 Ruta de Desarrollo Futuro (Expansión Multiplataforma)
+## 🔮 Ruta de desarrollo futuro (expansión multiplataforma)
 
-Para transformar esta herramienta local en un software compatible con múltiples sistemas operativos, se han planteado los siguientes objetivos de desarrollo:
+<table>
+<tr>
+<td valign="top" width="50%">
 
-### 🐧 1. Compatibilidad con Linux
+### 🐧 Compatibilidad con Linux
 
-*   **Compilación de Sidecars**: Compilar el sidecar de Python dentro de un entorno Linux usando PyInstaller para apuntar al objetivo `x86_64-unknown-linux-gnu`:
-    ```bash
-    pyinstaller --onefile --name descargador-yt-x86_64-unknown-linux-gnu descargador-yt.py
-    ```
-*   **Dependencias del Sistema**: Sustituir los recursos estáticos de FFmpeg por una verificación local mediante los gestores de paquetes del sistema (`apt`, `pacman`, `dnf`) para consumir el comando global `ffmpeg`.
-*   **Empaquetado**: Generar paquetes instalables nativos como archivos `.deb` o `.AppImage`.
+- **Sidecars**: compilar el sidecar de Python en entorno Linux apuntando a `x86_64-unknown-linux-gnu`:
+  ```bash
+  pyinstaller --onefile \
+    --name descargador-yt-x86_64-unknown-linux-gnu \
+    descargador-yt.py
+  ```
+- **Dependencias del sistema**: sustituir FFmpeg estático por verificación local vía `apt`, `pacman` o `dnf`.
+- **Empaquetado**: generar `.deb` o `.AppImage`.
 
-### 🤖 2. Adaptación a Android (Tauri v2 Mobile)
+</td>
+<td valign="top" width="50%">
 
-*   **Cambio Arquitectónico**: Los dispositivos móviles Android no pueden ejecutar directamente archivos `.exe` de escritorio. La lógica de extracción escrita en Python se migrará hacia:
-    *   Un módulo embebido en **Rust** usando bindings nativos (como la librería `pyo3` si se requiere conservar Python estrictamente).
-    *   O bien, reescribir toda la lógica de obtención directamente en **módulos nativos de Rust** (utilizando librerías de red y concurrencia como `tokio` y procesadores de HTTP personalizados).
-*   **Integración del NDK de Android**: Compilar el motor de procesamiento multimedia adaptando los targets nativos de Android (`aarch64-linux-android`, `armv7-linux-androideabi`).
-*   **Optimización de Interfaz**: Adaptar el panel de control Cyberpunk para que sea completamente responsivo y cómodo en pantallas táctiles y móviles.
+### 🤖 Adaptación a Android (Tauri v2 Mobile)
+
+- **Cambio arquitectónico**: migrar la lógica de Python hacia:
+  - Un módulo embebido en **Rust** con `pyo3`, o
+  - Una reescritura nativa en Rust (`tokio` + HTTP a medida)
+- **NDK de Android**: compilar para `aarch64-linux-android` y `armv7-linux-androideabi`
+- **UI**: adaptar el panel Cyberpunk a pantallas táctiles y móviles
+
+</td>
+</tr>
+</table>
 
 ---
 
-## 📜 Licencia e Intención
+## 🔄 Mantenimiento y actualizaciones
 
-Desarrollado como una aplicación de escritorio local, rápida y segura. Bajo una optimización constante guiada por un enfoque de desarrollo activo y libre, disfrutando de la creación pura de software sin límites.
+> YouTube modifica constantemente su plataforma, APIs y algoritmos de firma digital para dificultar las descargas — es normal que las herramientas de extracción fallen de vez en cuando.
 
-## 🔄 Mantenimiento y Actualizaciones
+**DESCARGADOR-YT-ROK** se mantiene y actualiza de forma continua en este repositorio. Si un video da error o la descarga se interrumpe:
 
-Debido a que **YouTube** modifica constantemente su plataforma, APIs y algoritmos de firma digital para evitar las descargas, es completamente normal que las herramientas de extracción dejen de funcionar de vez en cuando. 
+1. 🔎 Revisa la pestaña **Releases** del repositorio
+2. ⬇️ Descarga el instalador `.msi` más reciente
+3. ✅ Instálalo sin miedo — reemplaza la versión anterior automáticamente, actualizando el motor interno (`yt-dlp`) sin configuración extra
 
-Para garantizar que **DESCARGADOR-YT-ROK** siga funcionando a la perfección, este proyecto se mantendrá y actualizará de manera continua a través de este repositorio de GitHub.
+> 💡 **Próximamente:** actualizador automático nativo (*Tauri Updater*). La app se conectará al repositorio al iniciar y avisará cuando haya una actualización lista para instalar con un solo clic.
 
-### 🛠️ ¿Cómo mantener tu app al día?
-Si notas que un video da error o que la descarga se interrumpe de la nada:
+---
 
-1. **Revisa la pestaña de Releases:** Dirígete a la sección de *Releases* en este repositorio.
-2. **Descarga la última versión:** Bájate el instalador `.msi` más reciente.
-3. **Instala sin miedo:** Ejecuta el nuevo instalador. Este pisará la versión anterior de forma automática, actualizando el motor interno de descargas (`yt-dlp`) sin que tengas que configurar nada de nuevo.
+## 📜 Licencia e intención
 
-> 💡 **Próximamente:** Estamos planificando la integración del actualizador automático nativo (*Tauri Updater*). En futuras versiones, la app se conectará a este repositorio al iniciar y te avisará si hay una actualización lista para instalar con un solo clic.
+Desarrollado como una aplicación de escritorio local, rápida y segura, bajo un enfoque de mejora constante, desarrollo activo y libre — disfrutando de la creación pura de software sin límites.
 
-*Creado por Roberto Ricardo Araujo Ari - ROK.*#   M I - P O R T A F O L I O  
- 
+<div align="center">
+
+---
+
+**Creado por Roberto Ricardo Araujo Ari — ROK** 🦊
+
+</div>
