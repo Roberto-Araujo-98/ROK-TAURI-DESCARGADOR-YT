@@ -1,18 +1,12 @@
 import os
 import sys
 import io
-import shutil
+import subprocess
+from pathlib import Path
 
+# Forzar codificación UTF-8 para consola y comunicación con Tauri
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 sys.stderr = io.TextIOWrapper(sys.stderr.buffer, encoding='utf-8')
-
-try:
-    import yt_dlp
-    from yt_dlp.utils import DownloadError
-except ImportError:
-    print("❌ Error: La biblioteca 'yt-dlp' no está instalada.")
-    print("💡 Instálala ejecutando: pip install yt-dlp")
-    sys.exit(1)
 
 def mostrar_menu():
     print("=" * 50)
@@ -24,12 +18,10 @@ def mostrar_menu():
     print("-" * 50)
 
 def elegir_calidad_video(opc_manual=None):
-    
     fmt_1080p = 'bestvideo+bestaudio[ext=m4a]/bestvideo+bestaudio/best'
     fmt_720p  = 'bestvideo[height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best'
     fmt_480p  = 'bestvideo[height<=480]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best'
 
-    # Si viene desde la interfaz gráfica de Tauri
     if opc_manual:
         if opc_manual == '2':
             return fmt_720p
@@ -38,9 +30,8 @@ def elegir_calidad_video(opc_manual=None):
         else:
             return fmt_1080p
     
-    # Si se ejecuta manualmente en terminal (bucle de reintento)
     while True:
-        opc = input("Selecciona una calidad (1-3): 1. mayor calidad").strip()
+        opc = input("Selecciona una calidad (1-3): 1. mayor calidad: ").strip()
         if opc == '1':
             return fmt_1080p
         elif opc == '2':
@@ -50,100 +41,161 @@ def elegir_calidad_video(opc_manual=None):
         else:
             print("❌ Opción inválida. Selecciona 1, 2 o 3.")
 
-def descargar_media(url, opcion, calidad_predefinida=None):
-    # 🎯 LOCALIZADOR ABSOLUTO DE FFMPEG / FFPROBE PARA TAURI Y TERMINAL
-    ffmpeg_bin = shutil.which('ffmpeg')  # 1. Busca en las variables de entorno (PATH) de Windows
+def obtener_directorio_resources():
+    """Localiza la carpeta 'resources' de forma estricta validando yt-dlp.exe y ffmpeg.exe"""
+    posibles_rutas = []
 
-    if not ffmpeg_bin:
-        if getattr(sys, 'frozen', False):
-            # 🤖 MODO TAURI COMPILADO / PRODUCCIÓN:
-            directorio_real_exe = os.path.dirname(os.path.abspath(sys.executable))
-            opciones_ruta = [
-                directorio_real_exe,
-                os.path.join(directorio_real_exe, 'resources'),
-                os.path.join(directorio_real_exe, '..', 'resources')
-            ]
-        else:
-            # 💻 MODO MANUAL / ENTORNO DESARROLLO DE TAURI:
-            directorio_script = os.path.dirname(os.path.abspath(__file__)) # src-tauri/binaries
-            directorio_actual = os.getcwd()
-            opciones_ruta = [
-                # Sube de binaries/ a src-tauri/ y entra a resources/
-                os.path.abspath(os.path.join(directorio_script, '..', 'resources')),
-                os.path.join(directorio_actual, 'src-tauri', 'resources'),
-                os.path.join(directorio_actual, 'resources'),
-                directorio_actual,
-                directorio_script
-            ]
+    dir_script = os.path.dirname(os.path.abspath(__file__))
+    dir_actual = os.getcwd()
 
-        for ruta in opciones_ruta:
-            posible_ffmpeg = os.path.join(ruta, 'ffmpeg.exe')
-            if os.path.exists(posible_ffmpeg):
-                # Pasamos la carpeta contenedora para que yt-dlp encuentre ffmpeg.exe Y ffprobe.exe
-                ffmpeg_bin = os.path.abspath(ruta)
-                break
+    # 1. Rutas relativas cuando se ejecuta en desarrollo (cargo tauri dev)
+    posibles_rutas.extend([
+        os.path.abspath(os.path.join(dir_actual, 'src-tauri', 'resources')),
+        os.path.abspath(os.path.join(dir_script, '..', 'resources')),
+        os.path.abspath(os.path.join(dir_script, '..', '..', 'resources')),
+        os.path.join(dir_actual, 'resources'),
+    ])
 
-    # Si no lo encuentra en ninguna ruta, dejamos la invocación global por defecto
-    if not ffmpeg_bin:
-        ffmpeg_bin = 'ffmpeg'
+    # 2. Rutas relativas cuando la app está compilada (instalador / producción)
+    if getattr(sys, 'frozen', False):
+        dir_binario = os.path.dirname(os.path.abspath(sys.executable))
+        posibles_rutas.extend([
+            os.path.abspath(os.path.join(dir_binario, '..', 'resources')),
+            os.path.join(dir_binario, 'resources'),
+            dir_binario
+        ])
 
-    # 📥 Ubicación nativa: Carpeta de descargas del usuario de Windows
-    carpeta_descargas = os.path.join(os.environ['USERPROFILE'], 'Downloads')
+    # 3. PATH del sistema inyectado por Rust
+    path_env = os.environ.get('PATH', '')
+    for p in path_env.split(os.pathsep):
+        if p.strip():
+            posibles_rutas.append(p.strip())
 
-    # Configuración base común para yt-dlp
-    ydl_opts = {
-        'outtmpl': os.path.join(carpeta_descargas, '%(title)s.%(ext)s'),
-        'quiet': False,
-        'no_warnings': True,
-        'ffmpeg_location': ffmpeg_bin,
-        'noplaylist': True,
-        'playlist_items': '1',
-        'extract_flat': 'discard_in_playlist',
-    }
+    # 4. Retornar el primer directorio que contenga yt-dlp.exe real
+    for carpeta in posibles_rutas:
+        if not carpeta or not os.path.exists(carpeta):
+            continue
+        
+        ytdlp = os.path.join(carpeta, 'yt-dlp.exe')
+        if os.path.exists(ytdlp):
+            print(f"🎯 Recursos encontrados en: {os.path.abspath(carpeta)}")
+            return os.path.abspath(carpeta)
 
-    # Evaluar la opción enviada por Tauri ('audio' o 'video') o por el menú manual ('1' o '2')
-    if opcion in ['1', 'audio']:
-        print(f"🎧 Configurando extracción de audio en MP3 usando directorio: {ffmpeg_bin}")
-        ydl_opts.update({
-            'format': 'bestaudio/best',
-            'postprocessors': [{
-                'key': 'FFmpegExtractAudio',
-                'preferredcodec': 'mp3',
-                'preferredquality': '192',
-            }],
-        })
-    elif opcion in ['2', 'video']:
-        formato_seleccionado = elegir_calidad_video(calidad_predefinida)
-            
-        print(f"📺 Configurando descarga de video con la resolución elegida usando directorio: {ffmpeg_bin}")
-        ydl_opts.update({
-            'format': formato_seleccionado,
-            'merge_output_format': 'mp4',
-        })
+    print("⚠️ No se encontró la carpeta 'resources', usando fallback local.")
+    return os.path.abspath(os.path.join(dir_script, '..', 'resources'))
 
+
+def auto_actualizar_binario(carpeta_res):
+    """Ejecuta yt-dlp.exe -U para actualizar el ejecutable de recursos si hay parches nuevos"""
+    exe_ytdlp = os.path.join(carpeta_res, 'yt-dlp.exe')
+    print("🔄 Verificando actualizaciones automáticas de yt-dlp...")
     try:
-        print("🚀 Iniciando descarga desde YouTube... Por favor, espera.")
-        with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            ydl.download([url])
+        proc = subprocess.run(
+            [exe_ytdlp, '-U'],
+            capture_output=True,
+            text=True,
+            encoding='utf-8',
+            errors='replace',
+            timeout=15
+        )
+        if proc.stdout:
+            print(f"💡 [Auto-Update]: {proc.stdout.strip()}")
+    except Exception as e:
+        print(f"⚠️ Se omitió la auto-actualización (modo sin conexión o tiempo de espera): {e}")
+
+def descargar_media(url, opcion, calidad_predefinida=None):
+    carpeta_res = obtener_directorio_resources()
+
+    if not carpeta_res:
+        print("❌ Error crítico: No se encontró la carpeta 'resources' con yt-dlp.exe y ffmpeg.exe.")
+        return
+
+    exe_ytdlp = os.path.join(carpeta_res, 'yt-dlp.exe')
+    exe_ffmpeg = os.path.join(carpeta_res, 'ffmpeg.exe')
+
+    # 1. Intentar auto-actualización silenciosa (si falla, no interrumpe la descarga)
+    try:
+        auto_actualizar_binario(carpeta_res)
+    except Exception as e:
+        print(f"⚠️ Se omitió la auto-actualización: {e}")
+
+    # 2. Ruta exacta e inconfundible a la carpeta Downloads
+    try:
+        carpeta_descargas = str(Path.home() / "Downloads")
+    except Exception:
+        carpeta_descargas = os.path.join(os.path.expanduser("~"), "Downloads")
+
+    plantilla_salida = os.path.join(carpeta_descargas, '%(title)s.%(ext)s')
+
+    print(f"📁 Ruta destino: {carpeta_descargas}")
+
+    # 3. Construcción del comando apuntando explícitamente a ffmpeg.exe
+    comando = [
+        exe_ytdlp,
+        '--ffmpeg-location', carpeta_res,
+        '-o', plantilla_salida,
+        '--no-playlist',
+        '--playlist-items', '1',
+        '--no-warnings'
+    ]
+
+    if opcion in ['1', 'audio']:
+        print(f"🎧 Extrayendo MP3 usando binarios en: {carpeta_res}")
+        comando.extend([
+            '-x',
+            '--audio-format', 'mp3',
+            '--audio-quality', '192K'
+        ])
+    elif opcion in ['2', 'video']:
+        fmt = elegir_calidad_video(calidad_predefinida)
+        print(f"📺 Descargando MP4 usando binarios en: {carpeta_res}")
+        comando.extend([
+            '-f', fmt,
+            '--merge-output-format', 'mp4'
+        ])
+
+    comando.append(url)
+
+    # 4. Iniciar proceso
+    try:
+        print("🚀 Iniciando descarga con yt-dlp.exe...")
+        
+        # Modo de ejecución según la vía (Terminal interactiva vs Sidecar Tauri)
+        if len(sys.argv) >= 3:
+            # Vía Sidecar (Tauri): Captura salidas y reporta errores exactos
+            proc = subprocess.run(
+                comando,
+                check=True,
+                capture_output=True,
+                text=True,
+                encoding='utf-8',
+                errors='replace'
+            )
+            if proc.stdout:
+                print(proc.stdout)
+        else:
+            # Vía Terminal manual: Transmite directamente la barra de progreso
+            subprocess.run(comando, check=True)
+
         print(f"\n✅ ¡Descarga completada con éxito!")
         print(f"📍 Ubicación: {carpeta_descargas}\n")
-    except DownloadError as de:
-        print(f"\n❌ Error de yt-dlp: {de}")
+
+    except subprocess.CalledProcessError as e:
+        print(f"\n❌ Error durante la ejecución de yt-dlp (Código {e.returncode}):")
+        if getattr(e, 'stderr', None):
+            print(f"Detalle stderr: {e.stderr}")
+        if getattr(e, 'stdout', None):
+            print(f"Detalle stdout: {e.stdout}")
     except Exception as e:
-        print(f"\n❌ Ocurrió un error crítico durante la descarga: {e}")
+        print(f"\n❌ Ocurrió un error crítico: {e}")
 
 if __name__ == "__main__":
-    # 🤖 INTERFAZ DE TAURI: Si Rust inyecta argumentos por consola (URL, formato y opcionalmente calidad)
-    
     if len(sys.argv) >= 3:
         url_argumento = sys.argv[1].strip()
         formato_argumento = sys.argv[2].strip()
-        
         calidad_argumento = sys.argv[3].strip() if len(sys.argv) >= 4 else None
         
         descargar_media(url_argumento, formato_argumento, calidad_argumento)
-        
-    # 💻 USO MANUAL: Si abres el script directamente en la terminal
     else:
         while True:
             mostrar_menu()
