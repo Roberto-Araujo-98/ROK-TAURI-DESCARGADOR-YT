@@ -20,8 +20,12 @@ def mostrar_menu():
 def elegir_calidad_video(opc_manual=None):
     fmt_1080p = 'bestvideo+bestaudio[ext=m4a]/bestvideo+bestaudio/best'
     fmt_720p  = 'bestvideo[height<=720]+bestaudio[ext=m4a]/bestvideo[height<=720]+bestaudio/best'
-    fmt_480p  = 'bestvideo[height<=480]+bestaudio[ext=m4a]/bestvideo[height<=480]+bestaudio/best'
-
+    fmt_480p  = (
+        'bestvideo[height<=480][vcodec^=avc1]+bestaudio[ext=m4a]/'
+        'bestvideo[height<=480][vcodec^=avc]+bestaudio[acodec^=mp4a]/'
+        'bestvideo[height<=480]+bestaudio[ext=m4a]/best[height<=480]'
+    )
+    
     if opc_manual:
         if opc_manual == '2':
             return fmt_720p
