@@ -46,7 +46,7 @@ def elegir_calidad_video(opc_manual=None):
             print("❌ Opción inválida. Selecciona 1, 2 o 3.")
 
 def obtener_directorio_resources():
-    """Localiza la carpeta 'resources' de forma estricta validando yt-dlp.exe y ffmpeg.exe"""
+    """Localiza la carpeta 'resources' de forma estricta validando ffmpeg.exe y yt-dlp.exe"""
     posibles_rutas = []
 
     dir_script = os.path.dirname(os.path.abspath(__file__))
@@ -64,30 +64,32 @@ def obtener_directorio_resources():
     if getattr(sys, 'frozen', False):
         dir_binario = os.path.dirname(os.path.abspath(sys.executable))
         posibles_rutas.extend([
-            os.path.abspath(os.path.join(dir_binario, '..', 'resources')),
             os.path.join(dir_binario, 'resources'),
+            os.path.abspath(os.path.join(dir_binario, '..', 'resources')),
             dir_binario
         ])
 
-    # 3. PATH del sistema inyectado por Rust
+    # 3. PATH del sistema
     path_env = os.environ.get('PATH', '')
     for p in path_env.split(os.pathsep):
         if p.strip():
             posibles_rutas.append(p.strip())
 
-    # 4. Retornar el primer directorio que contenga yt-dlp.exe real
+    # 4. Retornar la carpeta que contenga ffmpeg.exe y yt-dlp.exe
     for carpeta in posibles_rutas:
         if not carpeta or not os.path.exists(carpeta):
             continue
         
-        ytdlp = os.path.join(carpeta, 'yt-dlp.exe')
-        if os.path.exists(ytdlp):
+        ffmpeg_exe = os.path.join(carpeta, 'ffmpeg.exe')
+        ytdlp_exe = os.path.join(carpeta, 'yt-dlp.exe')
+        
+        # Validar que al menos esté ffmpeg.exe para unificar videos/audios
+        if os.path.exists(ffmpeg_exe):
             print(f"🎯 Recursos encontrados en: {os.path.abspath(carpeta)}")
             return os.path.abspath(carpeta)
 
     print("⚠️ No se encontró la carpeta 'resources', usando fallback local.")
     return os.path.abspath(os.path.join(dir_script, '..', 'resources'))
-
 
 def auto_actualizar_binario(carpeta_res):
     """Ejecuta yt-dlp.exe -U para actualizar el ejecutable de recursos si hay parches nuevos"""
@@ -113,6 +115,8 @@ def descargar_media(url, opcion, calidad_predefinida=None):
     if not carpeta_res:
         print("❌ Error crítico: No se encontró la carpeta 'resources' con yt-dlp.exe y ffmpeg.exe.")
         return
+
+    os.environ["PATH"] += os.pathsep + carpeta_res
 
     exe_ytdlp = os.path.join(carpeta_res, 'yt-dlp.exe')
     exe_ffmpeg = os.path.join(carpeta_res, 'ffmpeg.exe')
