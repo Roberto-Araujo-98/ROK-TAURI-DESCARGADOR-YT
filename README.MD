@@ -4,11 +4,10 @@
 
 ### Cliente de escritorio ultra elegante y de alto rendimiento para descargar videos y audio de YouTube
 
-Desarrollado con la velocidad de **Rust (Tauri v2)**, un **sidecar de Python** a medida y una interfaz web moderna con estética *Cyberpunk*.
+Desarrollado con la velocidad de **Rust (Tauri v2)**, **yt-dlp** + **FFmpeg** y una interfaz web moderna con estética *Cyberpunk*.
 
 [![Rust](https://img.shields.io/badge/Rust-1.75%2B-DEA584?style=for-the-badge&logo=rust&logoColor=black)](https://rustup.rs/)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
-[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![License](https://img.shields.io/badge/Licencia-Libre-black?style=for-the-badge)](#-licencia-e-intención)
 
 </div>
@@ -25,7 +24,7 @@ Desarrollado con la velocidad de **Rust (Tauri v2)**, un **sidecar de Python** a
 - [Mantenimiento y actualizaciones](#-mantenimiento-y-actualizaciones)
 - [Licencia e intención](#-licencia-e-intención)
 
-> Este proyecto usa el patrón seguro **Sidecar** de Tauri para delegar las tareas pesadas de extracción y procesamiento de video a un backend local de Python compilado (`descargador-yt`), manteniendo la aplicación principal sumamente ligera y rápida.
+> El backend en Rust llama directamente a `yt-dlp.exe`, lee su progreso real línea a línea y lo envía a la interfaz. No hay intermediarios: ni Python ni PyInstaller.
 
 ---
 
@@ -37,15 +36,11 @@ Desarrollado con la velocidad de **Rust (Tauri v2)**, un **sidecar de Python** a
 └──────────────────┬───────────────────┘
                     │  Tauri IPC / Comandos
 ┌──────────────────▼───────────────────┐
-│        Backend en Rust (Tauri)       │  ← Orquestador nativo y captura de logs (stdout/stderr)
+│        Backend en Rust (Tauri)       │  ← Arma el comando, lee el progreso y reporta errores
 └──────────────────┬───────────────────┘
-                    │  Ejecución del sidecar (std::process)
+                    │  Proceso hijo + eventos de progreso
 ┌──────────────────▼───────────────────┐
-│  Binario descargador-yt (Python .exe)│  ← Orquestador de descargas y resolución de rutas
-└──────────────────┬───────────────────┘
-                    │  Subprocesos e inyección de PATH (resources/)
-┌──────────────────▼───────────────────┐
-│        yt-dlp.exe (Extractor)        │  ← Extracción de flujos y auto-actualización (-U)
+│        yt-dlp.exe (Extractor)        │  ← Se auto-actualiza (-U) al abrir la app
 │    FFmpeg & FFprobe (.exe) (Muxing)  │  ← Conversión MP3 (192k) y acople de video/audio
 └──────────────────────────────────────┘
 ```
@@ -59,7 +54,6 @@ Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de te
 | Herramienta | Versión | Uso |
 |---|---|---|
 | 🦀 **Rust** | MSRV 1.75+ | Instalado vía [rustup](https://rustup.rs/) |
-| 🐍 **Python** | 3.10+ | Solo necesario para compilar el script sidecar |
 | 🧰 **Build Tools de MS C++** | — | Requerido por Rust para compilar en Windows |
 
 > ℹ️ Este proyecto se compila y ejecuta enteramente con **Cargo**, sin depender de Node.js ni npm.
@@ -70,28 +64,7 @@ Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de te
 
 Por motivos de seguridad, optimización de peso y límites de almacenamiento, los binarios (`.exe`) están excluidos del repositorio Git. Debes generarlos o colocarlos manualmente antes de compilar la app.
 
-### 1️⃣ Compilar el sidecar de Python (`descargador-yt.py`)
-
-El script `descargador-yt.py` actúa como **orquestador principal de descargas**: se encarga de localizar dinámicamente los binarios locales, gestionar la auto-actualización de extractores y enviar las llamadas a subprocesos.
-
-Tauri exige que los binarios externos (sidecars) sigan una convención de nomenclatura estricta que incluya la "triple diana" del sistema objetivo — por ejemplo, `x86_64-pc-windows-msvc` para Windows de 64 bits.
-
-```bash
-# 1. Instala PyInstaller
-pip install pyinstaller
-
-# 2. Ve a la carpeta de binarios y compila
-cd src-tauri/binaries
-pyinstaller --onefile --console --name descargador-yt-x86_64-pc-windows-msvc descargador-yt.py
-```
-
-Una vez finalizada la compilación:
-
-- 📂 Ve a la carpeta temporal `src-tauri/binaries/dist/`
-- 📦 Mueve `descargador-yt-x86_64-pc-windows-msvc.exe` a `src-tauri/binaries/`
-- 🧹 Borra con total seguridad `build/`, `dist/` y el archivo `.spec`
-
-### 2️⃣ Configurar los recursos de yt-dlp, FFmpeg y FFprobe
+### Configurar los recursos de yt-dlp, FFmpeg y FFprobe
 
 Necesarios para la extracción de enlaces, unión de flujos de video de alta calidad (1080p, 4K) y post-procesamiento de audio a `.mp3` sin depender de instalaciones globales en el sistema.
 
@@ -131,12 +104,7 @@ cargo tauri build
 
 ### 🐧 Compatibilidad con Linux
 
-- **Sidecars**: compilar el sidecar de Python en entorno Linux apuntando a `x86_64-unknown-linux-gnu`:
-  ```bash
-  pyinstaller --onefile \
-    --name descargador-yt-x86_64-unknown-linux-gnu \
-    descargador-yt.py
-  ```
+- **Binarios**: usar `yt-dlp` y `ffmpeg` de Linux (sin `.exe`) en `resources/`.
 - **Dependencias del sistema**: sustituir FFmpeg estático por verificación local vía `apt`, `pacman` o `dnf`.
 - **Empaquetado**: generar `.deb` o `.AppImage`.
 
@@ -145,9 +113,7 @@ cargo tauri build
 
 ### 🤖 Adaptación a Android (Tauri v2 Mobile)
 
-- **Cambio arquitectónico**: migrar la lógica de Python hacia:
-  - Un módulo embebido en **Rust** con `pyo3`, o
-  - Una reescritura nativa en Rust (`tokio` + HTTP a medida)
+- **Cambio arquitectónico**: Android no permite ejecutar `yt-dlp.exe`; habría que usar una extracción nativa en Rust
 - **NDK de Android**: compilar para `aarch64-linux-android` y `armv7-linux-androideabi`
 - **UI**: adaptar el panel Cyberpunk a pantallas táctiles y móviles
 
@@ -165,7 +131,9 @@ cargo tauri build
 
 1. 🔎 Revisa la pestaña **Releases** del repositorio
 2. ⬇️ Descarga el instalador `.msi` más reciente
-3. ✅ Instálalo sin miedo — reemplaza la versión anterior automáticamente, actualizando el motor interno (`yt-dlp`) sin configuración extra
+3. ✅ Instálalo sin miedo — reemplaza la versión anterior automáticamente
+
+> 🔄 El motor interno (`yt-dlp`) se actualiza solo cada vez que abres la app, en segundo plano. Se guarda en `%LOCALAPPDATA%\com.rok.ytdownloader\`, porque Program Files no permite actualizarlo sin permisos de administrador.
 
 > 💡 **Próximamente:** actualizador automático nativo (*Tauri Updater*). La app se conectará al repositorio al iniciar y avisará cuando haya una actualización lista para instalar con un solo clic.
 

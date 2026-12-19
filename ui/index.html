@@ -3,93 +3,119 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>ROK YT Downloader // NET-RUNNER</title>
+  <title>ROK - Descargador YT</title>
   <link rel="stylesheet" href="rok.css">
 </head>
 <body>
 
- <div class="container">
-    
-    <!-- 1. PANEL PRINCIPAL / MENÚ -->
+  <div class="container">
+
+    <!-- 1. PANEL PRINCIPAL -->
     <div id="panel-menu">
-      <h2>ROK // <span>YT_EXTRACTOR</span></h2>
-      <div class="subtitle">>> STATUS: READY_TO_INJECT_URL</div>
-      
+      <h2>ROK <span>Descargador YT</span></h2>
+      <p class="subtitle">Pega el enlace de un video de YouTube</p>
+
       <div class="input-group">
-        <input type="text" id="input-url" placeholder="[INGRESE URL DE YOUTUBE AQUÍ]" autocomplete="off">
+        <input type="text" id="input-url" placeholder="https://youtube.com/watch?v=..." autocomplete="off" aria-label="Enlace del video">
+        <button id="btn-pegar" class="btn-pegar" type="button" title="Pegar enlace del portapapeles">Pegar</button>
       </div>
 
-      <!-- A. GRUPO DE BOTONES INICIALES -->
+      <!-- Vista previa del video: se llena al pegar un enlace válido -->
+      <div id="tarjeta-video" class="tarjeta-video oculto" aria-live="polite">
+        <img id="tarjeta-miniatura" class="tarjeta-miniatura" alt="">
+        <div class="tarjeta-texto">
+          <p id="tarjeta-titulo" class="tarjeta-titulo"></p>
+          <p id="tarjeta-meta" class="tarjeta-meta"></p>
+        </div>
+      </div>
+
+      <!-- A. Elegir formato -->
       <div id="grupo-botones-iniciales" class="btn-group">
-        <button id="btn-audio" class="btn-audio">🎵 AUDIO.mp3</button>
-        <button id="btn-video" class="btn-video">🎥 VIDEO.mp4</button>
+        <button id="btn-audio" class="btn-audio">Descargar MP3</button>
+        <button id="btn-video" class="btn-video">Descargar MP4</button>
       </div>
 
-      <!-- B. SECCIÓN DE SELECCIÓN DE CALIDAD (Oculta por defecto) -->
-      <div id="contenedor-calidad" class="oculto" style="margin-top: 20px; margin-bottom: 15px; width: 100%;">
-        
-        <!-- Contenedor alineado verticalmente -->
-        <div class="calidad-container" style="display: flex; flex-direction: column; align-items: flex-start; width: 100%; gap: 8px; margin-bottom: 20px;">
-          <span class="calidad-label" style="font-family: 'Courier New', monospace; color: var(--neon-green); font-size: 11px; letter-spacing: 1px;">
-            >> SELECT_VIDEO_QUALITY:
-          </span>
-          <select id="select-calidad" style="width: 100%; box-sizing: border-box; padding: 10px; background-color: #0c0f12; border: 1px solid #454e59; color: #fff; font-family: 'Courier New', monospace; border-radius: 4px; cursor: pointer;">
-            <option value="1">1080p / 2K / 4K (Máxima)</option>
-            <option value="2" selected>720p HD (Estándar)</option>
-            <option value="3">480p (Baja / Ligera)</option>
-          </select>
-        </div>
-        
-        <!-- ⚠️ NOTA DE SEGURIDAD / ADVERTENCIA CYBERPUNK -->
-        <div style="background-color: rgba(255, 0, 85, 0.05); border: 1px dashed var(--neon-red); padding: 10px; border-radius: 4px; margin-bottom: 20px; text-align: left;">
-          <p style="font-family: 'Courier New', monospace; color: var(--neon-red); font-size: 10px; margin: 0; line-height: 1.4; text-transform: uppercase;">
-            [!] SYSTEM_NOTICE: SI YA DESCARGASTE ESTE VIDEO ANTES, ELIMINA O MUEVE EL ARCHIVO ANTERIOR DE TU CARPETA PARA EVITAR CONFLICTOS DE SOBREESCRITURA.
-          </p>
-        </div>
+      <!-- B. Elegir calidad del video (oculto hasta elegir MP4) -->
+      <div id="contenedor-calidad" class="contenedor-calidad oculto">
+        <label class="calidad-label" for="select-calidad">Calidad del video</label>
+        <select id="select-calidad">
+          <option value="1">La mejor disponible (1080p, 2K o 4K)</option>
+          <option value="2" selected>720p HD</option>
+          <option value="3">480p (archivo más liviano)</option>
+        </select>
 
-        <!-- Botones en paralelo perfectamente alineados -->
-        <div class="btn-group" style="display: flex; gap: 12px; width: 100%; justify-content: space-between;">
-          <button id="btn-confirmar-video" class="btn-video" style="flex: 1; padding: 12px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">
-            🚀 CONFIRM_EXTRACTION
-          </button>
-          <button id="btn-cancelar-calidad" class="btn-secondary" style="flex: 1; padding: 12px; font-size: 12px;">
-            ↩ CANCEL
-          </button>
+        <div class="btn-group">
+          <button id="btn-confirmar-video" class="btn-video">Descargar video</button>
+          <button id="btn-cancelar-calidad" class="btn-secondary">Volver</button>
         </div>
       </div>
-      
-      <hr style="border: 0; border-top: 1px dashed #454e59; margin: 20px 0;">
-      
-      <button id="btn-salir" class="btn-danger">❌ DISCONNECT_APP</button>
+
+      <hr class="separador">
+
+      <button id="btn-salir" class="btn-danger">Cerrar app</button>
     </div>
 
-    <!-- 2. PANEL DE PROGRESO Y RESULTADOS -->
+    <!-- 2. PANEL DE PROGRESO Y RESULTADO -->
     <div id="panel-progreso" class="oculto">
-      
-      <!-- INTERFAZ DE CARGA COMERCIAL -->
+
       <div class="progress-container-cyber">
         <div class="progress-bar-label">
-          <span id="progreso-titulo">>> STATUS: INJECTING_STREAM</span>
+          <span id="progreso-titulo">Preparando descarga…</span>
           <span id="progreso-porcentaje">0%</span>
         </div>
-        
+
         <div id="barra-track" class="progress-bar-track">
           <div id="barra-fill" class="progress-bar-fill"></div>
         </div>
-        
-        <div id="progreso-detalles" class="progress-details-text">
-          ESTABLISHING SECURE PROTOCOLS WITH YOUTUBE MATRIX...
-        </div>
+
+        <div id="progreso-detalles" class="progress-details-text"></div>
       </div>
-      
-      <button id="btn-regresar" class="btn-secondary oculto" style="width: 100%; margin-top: 10px;">🔄 RETURN_TO_MENU</button>
+
+      <!-- Zorro neón (calcado del ícono de la app) que sale de la madriguera al terminar con éxito -->
+      <div id="zorro-exito" class="zorro-exito oculto" aria-hidden="true">
+        <svg viewBox="0 0 200 170" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <!-- Visible por encima del centro del hoyo y dentro de su boca; oculto bajo tierra -->
+            <clipPath id="clip-madriguera">
+              <rect x="0" y="-40" width="200" height="180" />
+              <ellipse cx="100" cy="140" rx="72" ry="18" />
+            </clipPath>
+          </defs>
+
+          <ellipse class="hoyo-fondo" cx="100" cy="140" rx="72" ry="18" />
+
+          <g clip-path="url(#clip-madriguera)">
+            <g class="zorro">
+              <!-- Cuello con el borde superior en V, como en el ícono -->
+              <path class="zorro-trazo" d="M64 108 Q82 112 100 132 Q118 112 136 108 L136 190 L64 190 Z" />
+              <path class="zorro-sombra" d="M100 132 Q118 112 136 108 L136 190 L100 190 Z" />
+              <!-- Franja clara entre la cara y el cuello -->
+              <path class="zorro-franja" d="M64 100 Q82 106 92 122 Q96 127 100 127 Q104 127 108 122 Q118 106 136 100 L136 108 Q118 112 100 132 Q82 112 64 108 Z" />
+              <g class="zorro-cabeza">
+                <path class="zorro-trazo" d="M52 5 Q60 30 86 38 Q100 35 114 38 Q140 30 148 5 Q158 30 158 53 L163 91 L136 100 Q118 106 108 122 Q104 127 100 127 Q96 127 92 122 Q82 106 64 100 L37 91 L42 53 Q42 30 52 5 Z" />
+                <!-- Mitad derecha más oscura: la cara en dos tonos del ícono -->
+                <path class="zorro-sombra" d="M100 36.5 Q107 36 114 38 Q140 30 148 5 Q158 30 158 53 L163 91 L136 100 Q118 106 108 122 Q104 127 100 127 Z" />
+                <path class="zorro-oreja" d="M53 17 Q66 28 75 41 Q62 50 53 59 Q47 38 53 17 Z" />
+                <path class="zorro-oreja" d="M147 17 Q134 28 125 41 Q138 50 147 59 Q153 38 147 17 Z" />
+                <!-- Ojos cerrados y felices -->
+                <path class="zorro-ojo" d="M68 79 Q78 72 88 85" />
+                <path class="zorro-ojo" d="M112 85 Q122 72 132 79" />
+                <ellipse class="zorro-nariz" cx="100" cy="117" rx="7.5" ry="5.5" />
+              </g>
+            </g>
+          </g>
+
+          <!-- Borde delantero del hoyo: tapa el cuello del zorro -->
+          <path class="hoyo-borde" d="M28 140 A72 18 0 0 0 172 140" />
+        </svg>
+      </div>
+
+      <button id="btn-regresar" class="btn-secondary btn-ancho oculto">Descargar otro</button>
     </div>
 
-    <!-- Footer de terminal y cierre de .container -->
-    <div class="terminal-footer">ROK_NET_SYSTEMS // PORT_8080 // SECURITY: SECURE</div>
+    <p class="terminal-footer">Desarrollado por ROK</p>
   </div>
 
-  <!-- --- LÓGICA DE CONTROL DE FLUJO --- -->
   <script type="module" src="rok.js"></script>
 </body>
 </html>
