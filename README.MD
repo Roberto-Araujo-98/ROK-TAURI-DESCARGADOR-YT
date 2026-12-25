@@ -1,12 +1,12 @@
 <div align="center">
 
-# 🦊 ROK Tauri YouTube Downloader ⚡
+# 🦊 ROK Downloader - YT ⚡
 
-### Cliente de escritorio ultra elegante y de alto rendimiento para descargar videos y audio de YouTube
+### Versión 2: descarga videos y música de YouTube desde tu escritorio
 
-Desarrollado con la velocidad de **Rust (Tauri v2)**, **yt-dlp** + **FFmpeg** y una interfaz web moderna con estética *Cyberpunk*.
+Desarrollado con la velocidad de **Rust (Tauri v2)**, **yt-dlp** + **FFmpeg** y una interfaz propia: una madriguera de noche con un zorro de neón.
 
-[![Rust](https://img.shields.io/badge/Rust-1.75%2B-DEA584?style=for-the-badge&logo=rust&logoColor=black)](https://rustup.rs/)
+[![Rust](https://img.shields.io/badge/Rust-1.77.2%2B-DEA584?style=for-the-badge&logo=rust&logoColor=black)](https://rustup.rs/)
 [![Tauri](https://img.shields.io/badge/Tauri-v2-24C8DB?style=for-the-badge&logo=tauri&logoColor=white)](https://tauri.app/)
 [![License](https://img.shields.io/badge/Licencia-Libre-black?style=for-the-badge)](#-licencia-e-intención)
 
@@ -16,6 +16,8 @@ Desarrollado con la velocidad de **Rust (Tauri v2)**, **yt-dlp** + **FFmpeg** y 
 
 ## 📚 Tabla de contenidos
 
+- [Novedades de la versión 2](#-novedades-de-la-versión-2)
+- [Seguridad](#-seguridad)
 - [Arquitectura y funcionamiento](#-arquitectura-y-funcionamiento)
 - [Requisitos del sistema](#️-requisitos-del-sistema)
 - [Cómo generar los ejecutables](#-cómo-generar-los-ejecutables-exe)
@@ -28,20 +30,41 @@ Desarrollado con la velocidad de **Rust (Tauri v2)**, **yt-dlp** + **FFmpeg** y 
 
 ---
 
+## ✨ Novedades de la versión 2
+
+- **Todo en una pantalla**: pega el enlace y elige entre música MP3, 480p, 720p o la máxima calidad, con el tamaño aproximado de cada una antes de descargar.
+- **Barra de progreso real**: un solo avance de 0 a 100 %, que se llena como un líquido. Al terminar, el zorro sale de su madriguera.
+- **Últimas descargas**: el inicio muestra lo que bajaste; un clic abre la carpeta con el archivo seleccionado.
+- **Nada se pisa**: si el nombre ya existe, se guarda como `(2)`, `(3)`... Si ya tienes ese video en esa misma calidad, la app te avisa en vez de bajarlo otra vez.
+- **Descargas limpia**: los archivos a medio bajar quedan en la carpeta temporal de Windows; en Descargas solo aparece el archivo terminado.
+- **Instalador más liviano**: de unos 136 MB a unos 62 MB.
+
+---
+
+## 🔒 Seguridad
+
+- El enlace se valida en Rust: solo se aceptan videos de YouTube, y a `yt-dlp` le llega un enlace nuevo armado con el ID del video, nunca el texto pegado.
+- Una política CSP impide que la ventana ejecute código ajeno o se conecte a otros sitios; solo carga las miniaturas de YouTube.
+- La interfaz tiene los permisos mínimos de Tauri y no puede lanzar programas por su cuenta.
+- `yt-dlp` ignora configuraciones externas al buscar y descargar.
+
+---
+
 ## 📐 Arquitectura y funcionamiento
 
 ```
 ┌──────────────────────────────────────┐
-│        Frontend (HTML/CSS/JS)        │  ← Interfaz Cyberpunk con estilo
+│        Frontend (HTML/CSS/JS)        │  ← Muestra las opciones y el avance
 └──────────────────┬───────────────────┘
                     │  Tauri IPC / Comandos
 ┌──────────────────▼───────────────────┐
-│        Backend en Rust (Tauri)       │  ← Arma el comando, lee el progreso y reporta errores
+│        Backend en Rust (Tauri)       │  ← Valida el enlace, arma el comando y lee el progreso
 └──────────────────┬───────────────────┘
                     │  Proceso hijo + eventos de progreso
 ┌──────────────────▼───────────────────┐
 │        yt-dlp.exe (Extractor)        │  ← Se auto-actualiza (-U) al abrir la app
-│    FFmpeg & FFprobe (.exe) (Muxing)  │  ← Conversión MP3 (192k) y acople de video/audio
+│    FFmpeg (.exe) (Muxing)            │  ← Conversión MP3 (192k) y acople de video/audio
+│    QuickJS (qjs.exe)                 │  ← Respaldo si la descarga directa falla
 └──────────────────────────────────────┘
 ```
 
@@ -53,7 +76,7 @@ Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de te
 
 | Herramienta | Versión | Uso |
 |---|---|---|
-| 🦀 **Rust** | MSRV 1.75+ | Instalado vía [rustup](https://rustup.rs/) |
+| 🦀 **Rust** | MSRV 1.77.2+ | Instalado vía [rustup](https://rustup.rs/) |
 | 🧰 **Build Tools de MS C++** | — | Requerido por Rust para compilar en Windows |
 
 > ℹ️ Este proyecto se compila y ejecuta enteramente con **Cargo**, sin depender de Node.js ni npm.
@@ -64,18 +87,19 @@ Antes de compilar o ejecutar el proyecto en modo de desarrollo, asegúrate de te
 
 Por motivos de seguridad, optimización de peso y límites de almacenamiento, los binarios (`.exe`) están excluidos del repositorio Git. Debes generarlos o colocarlos manualmente antes de compilar la app.
 
-### Configurar los recursos de yt-dlp, FFmpeg y FFprobe
+### Configurar los recursos de yt-dlp, FFmpeg y QuickJS
 
 Necesarios para la extracción de enlaces, unión de flujos de video de alta calidad (1080p, 4K) y post-procesamiento de audio a `.mp3` sin depender de instalaciones globales en el sistema.
 
 1. Descarga el ejecutable de **yt-dlp** desde su [repositorio oficial en GitHub](https://github.com/yt-dlp/yt-dlp) (`yt-dlp.exe`).
-2. Descarga la build estática de FFmpeg para Windows desde [Gyan.dev](https://www.gyan.dev/ffmpeg/builds/) y localiza `ffmpeg.exe` y `ffprobe.exe` dentro de `bin/`.
-3. Copia los tres binarios juntos al directorio de recursos del proyecto:
+2. Descarga la build **essentials** de FFmpeg para Windows desde [Gyan.dev](https://www.gyan.dev/ffmpeg/builds/) y localiza `ffmpeg.exe` dentro de `bin/` (`ffprobe.exe` no hace falta).
+3. Descarga `qjs-windows-x86_64.exe` desde [QuickJS-NG](https://github.com/quickjs-ng/quickjs/releases) y renómbralo a `qjs.exe`. yt-dlp lo usa como respaldo cuando la descarga directa de YouTube falla.
+4. Copia los tres binarios juntos al directorio de recursos del proyecto:
 
 ```text
 src-tauri/resources/yt-dlp.exe
 src-tauri/resources/ffmpeg.exe
-src-tauri/resources/ffprobe.exe
+src-tauri/resources/qjs.exe
 ```
 
 ---
@@ -90,8 +114,13 @@ cargo tauri dev
 ```
 
 ```bash
-# Compilar instalador optimizado (.msi / .exe)
+# Compilar instalador optimizado (.msi)
 cargo tauri build
+```
+
+```bash
+# Pruebas (dentro de src-tauri)
+cargo test --lib
 ```
 
 ---
@@ -115,7 +144,7 @@ cargo tauri build
 
 - **Cambio arquitectónico**: Android no permite ejecutar `yt-dlp.exe`; habría que usar una extracción nativa en Rust
 - **NDK de Android**: compilar para `aarch64-linux-android` y `armv7-linux-androideabi`
-- **UI**: adaptar el panel Cyberpunk a pantallas táctiles y móviles
+- **UI**: adaptar la interfaz a pantallas táctiles y móviles
 
 </td>
 </tr>
